@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>今天吃什么？- 终极豪华版</title>
+    <style>
+        /* 卡通风格色彩变量 */
+        :root {
+            --bg-color: #ffeaa7;
+            --panel-bg: #ffffff;
+            --primary: #ff7675;
+            --blue: #74b9ff;
+            --green: #55efc4;
+            --yellow: #fdcb6e;
+            --purple: #a29bfe;
+            --dark: #2d3436;
+            --shadow: 6px 6px 0px #2d3436;
+        }
+
+        body {
+            font-family: 'Comic Sans MS', 'Varela Round', 'Microsoft YaHei', sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(#fdcb6e 15%, transparent 16%), radial-gradient(#fdcb6e 15%, transparent 16%);
+            background-size: 40px 40px;
+            background-position: 0 0, 20px 20px;
+            color: var(--dark);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            font-size: 34px;
+            color: #fff;
+            text-shadow: 3px 3px 0px var(--dark), -1px -1px 0px var(--dark), 1px -1px 0px var(--dark), -1px 1px 0px var(--dark), 1px 1px 0px var(--dark);
+            margin-bottom: 5px;
+            text-align: center;
+        }
+
+        .subtitle {
+            background: var(--dark);
+            color: #fff;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            margin-bottom: 20px;
+            font-weight: bold;
+            box-shadow: 3px 3px 0px rgba(0,0,0,0.2);
+        }
+
+        /* 核心面板样式 */
+        .panel {
+            width: 100%;
+            max-width: 500px;
+            background: var(--panel-bg);
+            border: 4px solid var(--dark);
+            border-radius: 24px;
+            box-shadow: var(--shadow);
+            padding: 20px;
+            box-sizing: border-box;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        #game-panel { display: none; }
+
+        /* 标签选择区 */
+        .section-title {
+            font-size: 17px;
+            font-weight: 900;
+            margin: 15px 0 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tag-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .tag-group input[type="checkbox"] { display: none; }
+
+        /* 标签按钮 */
+        .tag-label {
+            padding: 8px 14px;
+            background: #f1f2f6;
+            border: 3px solid var(--dark);
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.15s;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            box-shadow: 3px 3px 0px rgba(0,0,0,0.1);
+        }
+
+        .tag-label:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0px rgba(0,0,0,0.1); }
+
+        /* 选中状态 */
+        .restriction-tag input[type="checkbox"]:checked + .tag-label {
+            background: var(--primary); color: white;
+        }
+        .preference-tag input[type="checkbox"]:checked + .tag-label {
+            background: var(--blue); color: white;
+        }
+
+        /* 按钮 */
+        .btn-main {
+            width: 100%;
+            padding: 14px;
+            margin-top: 25px;
+            background: var(--yellow);
+            color: var(--dark);
+            border: 4px solid var(--dark);
+            border-radius: 16px;
+            font-size: 18px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            transition: all 0.1s;
+        }
+        .btn-main:active { transform: translate(4px, 4px); box-shadow: 2px 2px 0px var(--dark); }
+        .btn-secondary { background: var(--green); margin-top: 15px; }
+
+        /* 文本框 */
+        textarea {
+            width: 100%;
+            height: 60px;
+            padding: 10px;
+            margin-top: 5px;
+            border: 3px solid var(--dark);
+            border-radius: 12px;
+            resize: none;
+            font-family: inherit;
+            font-weight: bold;
+            box-sizing: border-box;
+            background: #fcfcfc;
+        }
+        textarea:focus { outline: none; background: #fff9e6; }
+
+        /* 转盘区 */
+        .wheel-wrapper {
+            position: relative;
+            width: 330px;
+            height: 330px;
+            margin: 25px auto;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+        }
+
+        /* 顶部指针 */
+        .pointer {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 45px solid var(--primary);
+            z-index: 10;
+            filter: drop-shadow(0px 4px 0px var(--dark));
+        }
+        .pointer::after {
+            content: '';
+            position: absolute;
+            top: -45px;
+            left: -14px;
+            border-left: 14px solid transparent;
+            border-right: 14px solid transparent;
+            border-top: 32px solid #ff4d4d;
+        }
+
+        /* 中间抽奖按钮 */
+        .spin-btn {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80px;
+            height: 80px;
+            background: var(--yellow);
+            color: var(--dark);
+            border: 4px solid var(--dark);
+            border-radius: 50%;
+            font-size: 22px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 4px 4px 0px var(--dark);
+            z-index: 5;
+            transition: all 0.1s;
+        }
+        .spin-btn:active { transform: translate(calc(-50% + 2px), calc(-50% + 2px)); box-shadow: 2px 2px 0px var(--dark); }
+
+        /* 结果展示 */
+        .result-box {
+            min-height: 50px;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #result-text {
+            font-size: 24px;
+            font-weight: 900;
+            color: var(--primary);
+            text-shadow: 2px 2px 0px var(--dark);
+            opacity: 0;
+            transform: scale(0.5) translateY(20px);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #result-text.show { opacity: 1; transform: scale(1) translateY(0); }
+
+        .emoji-fly {
+            position: absolute;
+            font-size: 30px;
+            pointer-events: none;
+            animation: flyUp 1.5s ease-out forwards;
+        }
+        @keyframes flyUp {
+            0% { transform: translate(-50%, 0) scale(0.5); opacity: 1; }
+            100% { transform: translate(-50%, -100px) scale(1.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🍔 今天吃什么 🍣</h1>
+    <div class="subtitle" id="subtitle">全球美食图鉴 · 专治选择困难症</div>
+
+    <!-- 面板1：条件筛选 -->
+    <div class="panel" id="setup-panel">
+        <div class="section-title">🛑 扫雷区 (严格忌口)</div>
+        <div class="tag-group restriction-tag">
+            <label><input type="checkbox" id="no-spicy"><span class="tag-label">🌶️ 滴辣不沾</span></label>
+            <label><input type="checkbox" id="no-seafood"><span class="tag-label">🦐 海鲜退散</span></label>
+            <label><input type="checkbox" id="no-meat"><span class="tag-label">🥗 纯素食派</span></label>
+            <label><input type="checkbox" id="no-pork"><span class="tag-label">🚫 不吃猪肉</span></label>
+            <label><input type="checkbox" id="no-offal"><span class="tag-label">🙅‍♂️ 拒吃内脏</span></label>
+            <label><input type="checkbox" id="no-cilantro"><span class="tag-label">🌿 香菜一生黑</span></label>
+            <label><input type="checkbox" id="no-scallion"><span class="tag-label">🧅 拒绝葱花</span></label>
+        </div>
+
+        <div class="section-title">🤤 许愿池 (偏好加分)</div>
+        <div class="tag-group preference-tag">
+            <label><input type="checkbox" id="pref-spicy"><span class="tag-label">🔥 无辣不欢</span></label>
+            <label><input type="checkbox" id="pref-meat"><span class="tag-label">🍖 疯狂食肉</span></label>
+            <label><input type="checkbox" id="pref-light"><span class="tag-label">🍵 清淡养胃</span></label>
+            <label><input type="checkbox" id="pref-noodle"><span class="tag-label">🍜 碳水(粉面)狂魔</span></label>
+            <label><input type="checkbox" id="pref-fast"><span class="tag-label">🍟 快乐快餐/小吃</span></label>
+            <label><input type="checkbox" id="pref-sweet"><span class="tag-label">🍰 甜口狂喜</span></label>
+        </div>
+
+        <button class="btn-main" onclick="generateMenu()">✨ 召唤专属大转盘 ✨</button>
+    </div>
+
+    <!-- 面板2：转盘游戏 -->
+    <div class="panel" id="game-panel">
+        <label style="font-size:13px; font-weight:bold; color:var(--dark);">📝 已选出的菜品 (你可以随意修改/加字):</label>
+        <textarea id="food-input"></textarea>
+        
+        <div class="wheel-wrapper">
+            <div class="pointer"></div>
+            <canvas id="wheel" width="400" height="400"></canvas>
+            <button class="spin-btn" id="spin-btn">抽!</button>
+        </div>
+
+        <div class="result-box" id="result-box">
+            <div id="result-text"></div>
+        </div>
+
+        <button class="btn-main btn-secondary" onclick="backToSetup()">🔄 换一批菜品</button>
+    </div>
+
+    <script>
+        // --- 终极美食数据库 (近75种全球美食 + 丰富清淡素食) ---
+        const foodDatabase = [
+            /* --- 清淡与纯素食 (本次新增大礼包) --- */
+            { name: "清炒时蔬/小白菜", tags: ["veg", "light"] },
+            { name: "荷塘月色(炒素菜)", tags: ["veg", "light", "sweet"] },
+            { name: "蒜蓉粉丝娃娃菜", tags: ["veg", "light"] },
+            { name: "香菇炒油菜", tags: ["veg", "light"] },
+            { name: "白灼生菜/菜心", tags: ["veg", "light"] },
+            { name: "清炒山药木耳", tags: ["veg", "light"] },
+            { name: "凉拌拍黄瓜", tags: ["veg", "light", "scallion", "cilantro"] },
+            { name: "番茄豆腐青菜汤", tags: ["veg", "light", "scallion"] },
+            { name: "南瓜小米粥", tags: ["veg", "light", "sweet"] },
+            { name: "减脂水煮菜配粗粮", tags: ["veg", "light"] },
+            { name: "牛油果全麦三明治", tags: ["veg", "light", "fast"] },
+            { name: "水果燕麦酸奶碗", tags: ["veg", "light", "sweet"] },
+            { name: "日式凉拌冷豆腐", tags: ["veg", "light", "scallion"] },
+            { name: "番茄炒蛋盖饭", tags: ["veg", "light", "sweet", "scallion"] },
+
+            /* --- 中国外卖与地方小吃 --- */
+            { name: "麻辣烫", tags: ["spicy", "meat", "veg", "fast", "scallion", "cilantro"] },
+            { name: "柳州螺蛳粉", tags: ["spicy", "noodle", "offal", "fast", "scallion"] },
+            { name: "黄焖鸡米饭", tags: ["meat", "spicy", "noodle", "scallion"] },
+            { name: "隆江猪脚饭", tags: ["meat", "pork", "noodle"] },
+            { name: "兰州牛肉面", tags: ["meat", "noodle", "scallion", "cilantro"] },
+            { name: "脆皮炸鸡/汉堡", tags: ["meat", "fast"] },
+            { name: "麦当劳/肯德基", tags: ["meat", "fast"] },
+            { name: "沙县小吃", tags: ["meat", "pork", "noodle", "light", "scallion"] },
+            { name: "葱油拌面", tags: ["veg", "noodle", "scallion"] },
+            { name: "煎饼果子", tags: ["veg", "fast", "noodle", "scallion", "cilantro"] },
+            { name: "肉夹馍配凉皮", tags: ["meat", "pork", "noodle", "fast", "scallion", "cilantro"] },
+            { name: "驴肉火烧", tags: ["meat", "fast", "scallion"] },
+            { name: "烤冷面", tags: ["sweet", "fast", "noodle", "scallion", "cilantro"] },
+            { name: "新疆炒米粉", tags: ["spicy", "meat", "noodle", "scallion"] },
+            { name: "羊肉串烧烤", tags: ["meat", "spicy", "scallion"] },
+
+            /* --- 经典中式正餐 --- */
+            { name: "四川火锅", tags: ["spicy", "meat", "offal", "scallion", "cilantro"] },
+            { name: "潮汕牛肉火锅", tags: ["meat", "light"] },
+            { name: "椰子鸡", tags: ["meat", "light", "sweet"] },
+            { name: "重庆万州烤鱼", tags: ["spicy", "seafood", "scallion", "cilantro"] },
+            { name: "水煮肉片", tags: ["spicy", "meat", "pork", "scallion", "cilantro"] },
+            { name: "糖醋排骨", tags: ["meat", "pork", "sweet"] },
+            { name: "广式早茶点心", tags: ["meat", "pork", "seafood", "light", "sweet"] },
+            { name: "北京烤鸭", tags: ["meat", "sweet", "scallion"] },
+            { name: "新疆大盘鸡", tags: ["spicy", "meat", "noodle", "scallion"] },
+            { name: "东北锅包肉", tags: ["meat", "pork", "sweet"] },
+            { name: "酸菜鱼", tags: ["spicy", "seafood", "scallion", "cilantro"] },
+            { name: "毛血旺", tags: ["spicy", "meat", "pork", "offal", "scallion", "cilantro"] },
+            { name: "麻婆豆腐", tags: ["spicy", "veg", "pork", "scallion"] }, 
+            
+            /* --- 日本料理 --- */
+            { name: "回转寿司", tags: ["seafood", "light", "noodle"] },
+            { name: "豚骨拉面", tags: ["meat", "pork", "noodle", "scallion"] },
+            { name: "咖喱猪排饭", tags: ["meat", "pork", "noodle", "sweet"] },
+            { name: "日式寿喜锅", tags: ["meat", "sweet", "veg"] },
+            { name: "蒲烧鳗鱼饭", tags: ["seafood", "sweet", "noodle"] },
+            { name: "章鱼小丸子", tags: ["seafood", "fast"] },
+            { name: "天妇罗定食", tags: ["seafood", "veg", "fast"] },
+
+            /* --- 韩国料理 --- */
+            { name: "石锅拌饭", tags: ["meat", "veg", "noodle", "spicy"] },
+            { name: "部队火锅", tags: ["spicy", "meat", "pork", "noodle", "fast", "scallion"] },
+            { name: "韩式炸鸡", tags: ["meat", "sweet", "spicy", "fast"] },
+            { name: "韩式烤肉", tags: ["meat", "pork"] },
+            { name: "韩国冷面", tags: ["light", "noodle", "sweet"] },
+
+            /* --- 东南亚风味 --- */
+            { name: "泰式冬阴功汤", tags: ["spicy", "seafood", "cilantro"] },
+            { name: "泰式菠萝炒饭", tags: ["sweet", "seafood", "noodle", "meat", "pork"] },
+            { name: "越南火车头河粉", tags: ["meat", "noodle", "cilantro", "light"] },
+            { name: "新加坡海南鸡饭", tags: ["meat", "light", "noodle"] },
+            { name: "咖喱皇炒蟹", tags: ["seafood", "spicy", "scallion"] },
+
+            /* --- 欧美西餐与快餐 --- */
+            { name: "经典牛肉汉堡", tags: ["meat", "fast", "noodle"] },
+            { name: "意大利肉酱面", tags: ["meat", "pork", "noodle"] },
+            { name: "萨莉亚(平价西餐)", tags: ["meat", "fast", "noodle"] },
+            { name: "海鲜披萨", tags: ["seafood", "fast", "noodle"] },
+            { name: "黑椒牛排", tags: ["meat"] },
+            { name: "轻食减脂沙拉", tags: ["veg", "light", "fast"] },
+            { name: "墨西哥塔可(Taco)", tags: ["meat", "spicy", "fast"] },
+            { name: "炸鱼薯条", tags: ["seafood", "fast"] },
+            { name: "芝士焗饭", tags: ["meat", "noodle", "sweet"] }
+        ];
+
+        // UI 元素
+        const setupPanel = document.getElementById('setup-panel');
+        const gamePanel = document.getElementById('game-panel');
+        const foodInput = document.getElementById('food-input');
+        const subtitle = document.getElementById('subtitle');
+        const canvas = document.getElementById('wheel');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spin-btn');
+        const resultText = document.getElementById('result-text');
+        const resultBox = document.getElementById('result-box');
+
+        let foods = [];
+        let currentRotation = 0;
+        let isSpinning = false;
+        
+        // 鲜艳的卡通配色盘
+        const colors = ['#ff7675', '#fdcb6e', '#55efc4', '#74b9ff', '#a29bfe', '#fab1a0', '#ffeaa7', '#81ecec', '#ff9ff3', '#00d2d3', '#feca57', '#ff6b6b', '#1dd1a1', '#5f27cd'];
+
+        // --- 核心筛选逻辑 ---
+        function generateMenu() {
+            // 获取忌口
+            const noSpicy = document.getElementById('no-spicy').checked;
+            const noSeafood = document.getElementById('no-seafood').checked;
+            const noMeat = document.getElementById('no-meat').checked;
+            const noPork = document.getElementById('no-pork').checked;
+            const noOffal = document.getElementById('no-offal').checked;
+            const noCilantro = document.getElementById('no-cilantro').checked;
+            const noScallion = document.getElementById('no-scallion').checked;
+
+            // 获取偏好
+            const prefSpicy = document.getElementById('pref-spicy').checked;
+            const prefMeat = document.getElementById('pref-meat').checked;
+            const prefLight = document.getElementById('pref-light').checked;
+            const prefSweet = document.getElementById('pref-sweet').checked;
+            const prefNoodle = document.getElementById('pref-noodle').checked;
+            const prefFast = document.getElementById('pref-fast').checked;
+
+            // 1. 严格过滤忌口 (一票否决)
+            let filteredList = foodDatabase.filter(dish => {
+                if (noSpicy && dish.tags.includes('spicy')) return false;
+                if (noSeafood && dish.tags.includes('seafood')) return false;
+                // 如果纯素食，排除所有肉类、猪肉、海鲜、内脏
+                if (noMeat && (dish.tags.includes('meat') || dish.tags.includes('pork') || dish.tags.includes('seafood') || dish.tags.includes('offal'))) return false;
+                if (noPork && dish.tags.includes('pork')) return false;
+                if (noOffal && dish.tags.includes('offal')) return false;
+                if (noCilantro && dish.tags.includes('cilantro')) return false;
+                if (noScallion && dish.tags.includes('scallion')) return false;
+                return true;
+            });
+
+            // 2. 匹配偏好 (宽松加分模式)
+            const hasPreferences = prefSpicy || prefMeat || prefLight || prefSweet || prefNoodle || prefFast;
+            if (hasPreferences) {
+                filteredList = filteredList.filter(dish => {
+                    if (prefSpicy && dish.tags.includes('spicy')) return true;
+                    if (prefMeat && (dish.tags.includes('meat') || dish.tags.includes('pork'))) return true;
+                    if (prefLight && dish.tags.includes('light')) return true;
+                    if (prefSweet && dish.tags.includes('sweet')) return true;
+                    if (prefNoodle && dish.tags.includes('noodle')) return true;
+                    if (prefFast && dish.tags.includes('fast')) return true;
+                    return false;
+                });
+            }
+
+            // 处理极端情况
+            let finalNames = [];
+            if (filteredList.length < 2) {
+                finalNames = ["煮泡面", "白开水", "啃黄瓜", "吃空气"];
+            } else {
+                // 随机洗牌，最多取 14 个菜品 (让转盘更丰满)
+                filteredList.sort(() => Math.random() - 0.5);
+                finalNames = filteredList.slice(0, 14).map(dish => dish.name);
+            }
+
+            // 切换面板
+            foodInput.value = finalNames.join('，');
+            setupPanel.style.display = 'none';
+            gamePanel.style.display = 'block';
+            subtitle.innerText = "🎡 命运的齿轮开始转动！";
+            
+            updateWheel();
+        }
+
+        function backToSetup() {
+            gamePanel.style.display = 'none';
+            setupPanel.style.display = 'block';
+            subtitle.innerText = "全球美食图鉴 · 专治选择困难症";
+            resultText.classList.remove('show');
+        }
+
+        // --- 转盘绘制逻辑 ---
+        function updateWheel() {
+            let text = foodInput.value.replace(/,/g, '，').replace(/、/g, '，').replace(/\n/g, '，');
+            foods = text.split('，').map(item => item.trim()).filter(item => item !== '');
+            if(foods.length < 2) { foods = ["再写一个呗", "饿着"]; }
+            
+            foodInput.onchange = updateWheel; 
+            drawWheel();
+        }
+
+        function drawWheel() {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = canvas.width / 2 - 10;
+            const sliceAngle = (2 * Math.PI) / foods.length;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 画最外层粗黑边
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius + 8, 0, 2 * Math.PI);
+            ctx.fillStyle = '#2d3436';
+            ctx.fill();
+
+            // 画扇形
+            for (let i = 0; i < foods.length; i++) {
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                const startAngle = -Math.PI / 2 + i * sliceAngle;
+                const endAngle = startAngle + sliceAngle;
+                
+                ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fill();
+                
+                // 扇形粗描边
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#2d3436';
+                ctx.stroke();
+
+                // 绘制文字
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(startAngle + sliceAngle / 2);
+                ctx.textAlign = "right";
+                
+                // 根据选项数量和文字长度自动调整字号，防止14个选项时挤在一起
+                let fontSize = foods.length > 10 ? 15 : 18;
+                if(foods[i].length <= 4) fontSize += 3; 
+
+                ctx.font = `900 ${fontSize}px 'Microsoft YaHei', sans-serif`;
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#2d3436';
+                ctx.fillStyle = "#ffffff";
+                
+                // 文字截断逻辑
+                const maxLength = foods.length > 10 ? 6 : 8;
+                const text = foods[i].length > maxLength ? foods[i].substring(0, maxLength-1) + '..' : foods[i];
+                
+                // 留出边距 (radius - 35)
+                ctx.strokeText(text, radius - 35, fontSize/3);
+                ctx.fillText(text, radius - 35, fontSize/3);
+                ctx.restore();
+            }
+
+            // 画转盘边缘的装饰小圆点
+            for (let i = 0; i < foods.length * 2; i++) {
+                const angle = -Math.PI / 2 + i * (Math.PI / foods.length);
+                const dotX = centerX + Math.cos(angle) * (radius - 12);
+                const dotY = centerY + Math.sin(angle) * (radius - 12);
+                
+                ctx.beginPath();
+                ctx.arc(dotX, dotY, 4, 0, 2 * Math.PI);
+                ctx.fillStyle = i % 2 === 0 ? '#fff' : '#ffeaa7';
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#2d3436';
+                ctx.stroke();
+            }
+
+            // 画中心黑底
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 45, 0, 2 * Math.PI);
+            ctx.fillStyle = '#2d3436';
+            ctx.fill();
+        }
+
+        // --- 抽奖与动画逻辑 ---
+        function createFlyingEmoji(emoji) {
+            const el = document.createElement('div');
+            el.innerText = emoji;
+            el.className = 'emoji-fly';
+            el.style.left = (50 + (Math.random() - 0.5) * 40) + '%';
+            el.style.top = '50px';
+            resultBox.appendChild(el);
+            setTimeout(() => el.remove(), 1500);
+        }
+
+        function spin() {
+            if (isSpinning) return;
+            isSpinning = true;
+            resultText.classList.remove('show');
+            
+            if(foodInput.value.split('，').length !== foods.length) updateWheel();
+
+            const extraSpins = Math.floor(Math.random() * 5) + 6; 
+            const randomDegree = Math.floor(Math.random() * 360);
+            currentRotation += (extraSpins * 360) + randomDegree;
+
+            canvas.style.transition = 'transform 4s cubic-bezier(0.15, 0.85, 0.15, 1.05)';
+            canvas.style.transform = `rotate(${currentRotation}deg)`;
+        }
+
+        canvas.addEventListener('transitionend', () => {
+            isSpinning = false;
+            const degreePerSlice = 360 / foods.length;
+            const normalizedRotation = currentRotation % 360;
+            let winningIndex = Math.floor(normalizedRotation / degreePerSlice);
+            winningIndex = (foods.length - winningIndex) % foods.length;
+
+            const winner = foods[winningIndex];
+            resultText.innerText = `✨ ${winner} ✨`;
+            resultText.classList.add('show');
+
+            const emojis = ['🥗', '🥒', '🌽', '🍞', '🍅', '🍲', '🎉', '🤤'];
+            for(let i=0; i<6; i++) {
+                setTimeout(() => {
+                    createFlyingEmoji(emojis[Math.floor(Math.random() * emojis.length)]);
+                }, i * 150);
+            }
+        });
+
+        spinBtn.addEventListener('click', spin);
+
+    </script>
+</body>
+</html>
